@@ -1,13 +1,14 @@
-// Keyboard + mouse input. Held keys live in one set, keys pressed since
-// the last step in another, so the world can read a fresh "just pressed"
-// each step. Space / Z fires, X fires the pulse, P pauses, M mutes,
-// Enter starts, R restarts after game over. Clicking also fires.
-export function createInput() {
-  const keys = new Set();
-  const pressed = new Set();
-  const input = {
-    keys,
-    pressed,
+// Keyboard + mouse controls. Keys held right now live in one set, keys
+// pressed since the last step in another, so the world can read a fresh
+// "just pressed" each step. Space / Z shoots, X blasts the pulse, P holds
+// the game, M quiets it, Enter begins, R flies again after game over.
+// Clicking shoots too.
+export function makeControls() {
+  const held = new Set();
+  const edge = new Set();
+  const pad = {
+    held,
+    edge,
     mouseX: 0,
     mouseY: 0,
     mouseDown: false,
@@ -16,32 +17,32 @@ export function createInput() {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
           e.preventDefault();
         }
-        if (!e.repeat) pressed.add(e.code);
-        keys.add(e.code);
+        if (!e.repeat) edge.add(e.code);
+        held.add(e.code);
       });
-      target.addEventListener('keyup', (e) => keys.delete(e.code));
-      target.addEventListener('blur', () => { keys.clear(); pressed.clear(); });
-      target.addEventListener('mousemove', (e) => { input.mouseX = e.clientX; input.mouseY = e.clientY; });
-      target.addEventListener('mousedown', (e) => { input.mouseDown = true; input.mouseX = e.clientX; input.mouseY = e.clientY; });
-      target.addEventListener('mouseup', () => { input.mouseDown = false; });
+      target.addEventListener('keyup', (e) => held.delete(e.code));
+      target.addEventListener('blur', () => { held.clear(); edge.clear(); });
+      target.addEventListener('mousemove', (e) => { pad.mouseX = e.clientX; pad.mouseY = e.clientY; });
+      target.addEventListener('mousedown', (e) => { pad.mouseDown = true; pad.mouseX = e.clientX; pad.mouseY = e.clientY; });
+      target.addEventListener('mouseup', () => { pad.mouseDown = false; });
     },
     // True once, for the step right after the key went down.
-    wasPressed(code) {
-      return pressed.has(code);
+    justPressed(code) {
+      return edge.has(code);
     },
     endStep() {
-      pressed.clear();
+      edge.clear();
     },
-    get left() { return keys.has('ArrowLeft') || keys.has('KeyA'); },
-    get right() { return keys.has('ArrowRight') || keys.has('KeyD'); },
-    get up() { return keys.has('ArrowUp') || keys.has('KeyW'); },
-    get down() { return keys.has('ArrowDown') || keys.has('KeyS'); },
-    get fire() { return keys.has('Space') || keys.has('KeyZ') || input.mouseDown; },
-    get pulse() { return pressed.has('KeyX') || pressed.has('KeyC'); },
-    get pause() { return pressed.has('KeyP') || pressed.has('Escape'); },
-    get mute() { return pressed.has('KeyM'); },
-    get start() { return pressed.has('Enter') || pressed.has('Space'); },
-    get restart() { return pressed.has('KeyR') || pressed.has('Enter'); },
+    get west() { return held.has('ArrowLeft') || held.has('KeyA'); },
+    get east() { return held.has('ArrowRight') || held.has('KeyD'); },
+    get north() { return held.has('ArrowUp') || held.has('KeyW'); },
+    get south() { return held.has('ArrowDown') || held.has('KeyS'); },
+    get shoot() { return held.has('Space') || held.has('KeyZ') || pad.mouseDown; },
+    get blast() { return edge.has('KeyX') || edge.has('KeyC'); },
+    get hold() { return edge.has('KeyP') || edge.has('Escape'); },
+    get quiet() { return edge.has('KeyM'); },
+    get begin() { return edge.has('Enter') || edge.has('Space'); },
+    get again() { return edge.has('KeyR') || edge.has('Enter'); },
   };
-  return input;
+  return pad;
 }

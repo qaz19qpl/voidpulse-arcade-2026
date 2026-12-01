@@ -1,7 +1,7 @@
-// Small helpers shared by the simulation: a seeded RNG (mulberry32) so a
-// staged screenshot scene and a fresh run can share one seed, plus the
-// arithmetic the world step reaches for every frame.
-export function mulberry32(seed) {
+// Small shared helpers: a seeded generator (mulberry32) so a staged
+// screenshot scene and a fresh run can share one seed, plus the arithmetic
+// the simulation reaches for every frame.
+export function seededRandom(seed) {
   let a = seed >>> 0;
   return function next() {
     a |= 0;
@@ -12,19 +12,19 @@ export function mulberry32(seed) {
   };
 }
 
-export function range(rng, min, max) {
-  return min + rng() * (max - min);
+export function between(rng, low, high) {
+  return low + rng() * (high - low);
 }
 
-export function pick(rng, list) {
+export function choose(rng, list) {
   return list[Math.floor(rng() * list.length)];
 }
 
-export function clamp(v, min, max) {
-  return v < min ? min : v > max ? max : v;
+export function limit(v, low, high) {
+  return v < low ? low : v > high ? high : v;
 }
 
-export function dist2(ax, ay, bx, by) {
+export function distSq(ax, ay, bx, by) {
   const dx = ax - bx;
   const dy = ay - by;
   return dx * dx + dy * dy;

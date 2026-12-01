@@ -1,10 +1,10 @@
 // VOIDPULSE renderer: everything on one canvas, scaled from the logical
-// 960x540 field to the window. The page background is painted over the
+// 960x540 arena to the window. The page background is painted over the
 // whole canvas first, so the letterbox bands never show through. All art
 // is drawn shapes and glow — no image files, no network.
-import { FIELD, COLORS, ENEMIES, POWERUPS, PLAYER } from './config.js';
+import { ARENA, PALETTE, FOES, PICKUPS, SHIP } from './config.js';
 
-function shipPath(ctx, x, y, r, angle) {
+function shipOutline(ctx, x, y, r, angle) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -18,12 +18,12 @@ function shipPath(ctx, x, y, r, angle) {
   ctx.restore();
 }
 
-export function drawShip(ctx, x, y, r, color, glow) {
+export function paintShip(ctx, x, y, r, color, glow) {
   ctx.save();
   ctx.shadowColor = glow;
   ctx.shadowBlur = 14;
   ctx.fillStyle = color;
-  shipPath(ctx, x, y, r, 0);
+  shipOutline(ctx, x, y, r, 0);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -33,62 +33,62 @@ export function drawShip(ctx, x, y, r, color, glow) {
   ctx.restore();
 }
 
-// One hostile, drawn by kind: a dart for the drone, a spinning star for
-// the weaver, a ringed orb with a gun for the gunner, a hex hull with a
-// core and hp pips for the warden.
-function drawEnemy(ctx, e) {
-  const def = ENEMIES[e.kind];
+// One foe, drawn by kind: a dart for the drone, a spinning star for the
+// weaver, a ringed orb with a gun for the gunner, a hex hull with a core
+// and hp pips for the warden.
+function paintFoe(ctx, foe) {
+  const def = FOES[foe.kind];
   ctx.save();
-  ctx.translate(e.x, e.y);
+  ctx.translate(foe.x, foe.y);
   ctx.shadowColor = def.glow;
-  ctx.shadowBlur = e.flash > 0 ? 22 : 12;
-  ctx.fillStyle = e.flash > 0 ? '#ffffff' : def.color;
+  ctx.shadowBlur = foe.hitFlash > 0 ? 22 : 12;
+  ctx.fillStyle = foe.hitFlash > 0 ? '#ffffff' : def.color;
   ctx.strokeStyle = def.color;
   ctx.lineWidth = 2;
-  if (e.kind === 'drone') {
+  if (foe.kind === 'drone') {
     ctx.beginPath();
-    ctx.moveTo(0, e.r);
-    ctx.lineTo(e.r, -e.r * 0.6);
-    ctx.lineTo(0, -e.r * 0.2);
-    ctx.lineTo(-e.r, -e.r * 0.6);
+    ctx.moveTo(0, foe.r);
+    ctx.lineTo(foe.r, -foe.r * 0.6);
+    ctx.lineTo(0, -foe.r * 0.2);
+    ctx.lineTo(-foe.r, -foe.r * 0.6);
     ctx.closePath();
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(0, 0, e.r * 0.3, 0, Math.PI * 2);
+    ctx.arc(0, 0, foe.r * 0.3, 0, Math.PI * 2);
     ctx.fillStyle = '#05060f';
     ctx.fill();
-  } else if (e.kind === 'weaver') {
-    ctx.rotate(e.t * 2);
+  } else if (foe.kind === 'weaver') {
+    ctx.rotate(foe.age * 2);
     ctx.beginPath();
     for (let i = 0; i < 5; i += 1) {
       const a = (i / 5) * Math.PI * 2;
-      const px = Math.cos(a) * e.r;
-      const py = Math.sin(a) * e.r;
+      const px = Math.cos(a) * foe.r;
+      const py = Math.sin(a) * foe.r;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.closePath();
     ctx.fill();
-  } else if (e.kind === 'gunner') {
+  } else if (foe.kind === 'gunner') {
     ctx.beginPath();
-    ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+    ctx.arc(0, 0, foe.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#05060f';
     ctx.beginPath();
-    ctx.arc(0, 0, e.r * 0.55, 0, Math.PI * 2);
+    ctx.arc(0, 0, foe.r * 0.55, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(0, e.r * 0.4);
-    ctx.lineTo(-5, e.r + 6);
-    ctx.lineTo(5, e.r + 6);
+    ctx.moveTo(0, foe.r * 0.4);
+    ctx.lineTo(-5, foe.r + 6);
+    ctx.lineTo(5, foe.r + 6);
     ctx.closePath();
     ctx.fillStyle = def.color;
     ctx.fill();
   } else {
     ctx.beginPath();
     for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * Math.PI * 2 + e.t * 0.4;
-      const px = Math.cos(a) * e.r;
-      const py = Math.sin(a) * e.r;
+      const a = (i / 6) * Math.PI * 2 + foe.age * 0.4;
+      const px = Math.cos(a) * foe.r;
+      const py = Math.sin(a) * foe.r;
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.closePath();
@@ -97,13 +97,13 @@ function drawEnemy(ctx, e) {
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(0, 0, e.r * 0.35, 0, Math.PI * 2);
+    ctx.arc(0, 0, foe.r * 0.35, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     // hp pips under the hull.
     ctx.fillStyle = '#05060f';
-    for (let i = 0; i < e.hp; i += 1) {
-      ctx.fillRect(-e.r + 4 + i * 7, -e.r - 10, 5, 4);
+    for (let i = 0; i < foe.hp; i += 1) {
+      ctx.fillRect(-foe.r + 4 + i * 7, -foe.r - 10, 5, 4);
     }
   }
   ctx.restore();
@@ -111,36 +111,36 @@ function drawEnemy(ctx, e) {
 
 // The HUD the judge's first criterion asks for: score at the top centre,
 // ships (lives) top left, wave top right, combo meter under the score,
-// pulse charges and active power-ups at the bottom, best score at the
+// pulse charges and active pickups at the bottom, best score at the
 // bottom centre.
-function drawHud(ctx, world) {
-  const w = FIELD.width;
+function paintHud(ctx, world) {
+  const w = ARENA.width;
   ctx.save();
   ctx.textBaseline = 'top';
-  ctx.fillStyle = COLORS.hud;
+  ctx.fillStyle = PALETTE.hud;
   ctx.font = 'bold 26px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(String(world.score).padStart(6, '0'), w / 2, 10);
   ctx.font = '11px monospace';
-  ctx.fillStyle = COLORS.dim;
+  ctx.fillStyle = PALETTE.dim;
   ctx.fillText('SCORE', w / 2, 38);
   // Lives, top left, as little ships.
   ctx.textAlign = 'left';
   ctx.font = '11px monospace';
-  ctx.fillStyle = COLORS.dim;
+  ctx.fillStyle = PALETTE.dim;
   ctx.fillText('SHIPS', 14, 12);
   for (let i = 0; i < world.lives; i += 1) {
-    drawShip(ctx, 30 + i * 26, 40, 9, '#39ff9d', '#39ff9d');
+    paintShip(ctx, 30 + i * 26, 40, 9, '#39ff9d', '#39ff9d');
   }
   // Wave, top right.
   ctx.textAlign = 'right';
   ctx.font = 'bold 20px monospace';
-  ctx.fillStyle = COLORS.hud;
+  ctx.fillStyle = PALETTE.hud;
   ctx.fillText(`WAVE ${world.wave}`, w - 14, 10);
   ctx.font = '11px monospace';
-  ctx.fillStyle = COLORS.dim;
-  const left = world.spawnQueue.length + world.enemies.length;
-  ctx.fillText(world.waveState === 'breather' ? 'CLEAR!' : `${left} HOSTILE${left === 1 ? '' : 'S'}`, w - 14, 36);
+  ctx.fillStyle = PALETTE.dim;
+  const left = world.queue.length + world.foes.length;
+  ctx.fillText(world.phase === 'breather' ? 'CLEAR!' : `${left} HOSTILE${left === 1 ? '' : 'S'}`, w - 14, 36);
   // Combo meter, under the score.
   if (world.combo > 1) {
     const cw = 120;
@@ -148,7 +148,7 @@ function drawHud(ctx, world) {
     ctx.fillStyle = 'rgba(255, 176, 32, 0.25)';
     ctx.fillRect(cx, 56, cw, 6);
     ctx.fillStyle = '#ffb020';
-    ctx.fillRect(cx, 56, cw * (world.comboTimer / 3), 6);
+    ctx.fillRect(cx, 56, cw * (world.comboLeft / 3), 6);
     ctx.fillStyle = '#ffb020';
     ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'center';
@@ -157,32 +157,32 @@ function drawHud(ctx, world) {
   // Pulse charges, bottom left.
   ctx.textAlign = 'left';
   ctx.font = '11px monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText('PULSE [X]', 14, FIELD.height - 42);
-  for (let i = 0; i < PLAYER.pulseMax; i += 1) {
+  ctx.fillStyle = PALETTE.dim;
+  ctx.fillText('PULSE [X]', 14, ARENA.height - 42);
+  for (let i = 0; i < SHIP.blastMax; i += 1) {
     ctx.beginPath();
-    ctx.arc(24 + i * 22, FIELD.height - 18, 7, 0, Math.PI * 2);
-    ctx.fillStyle = i < world.player.pulse ? '#39ff9d' : 'rgba(57,255,157,0.18)';
+    ctx.arc(24 + i * 22, ARENA.height - 18, 7, 0, Math.PI * 2);
+    ctx.fillStyle = i < world.ship.blasts ? '#39ff9d' : 'rgba(57,255,157,0.18)';
     ctx.fill();
   }
-  // Active power-ups, bottom right.
-  const p = world.player;
-  let py = FIELD.height - 42;
+  // Active pickups, bottom right.
+  const s = world.ship;
+  let py = ARENA.height - 42;
   ctx.textAlign = 'right';
-  if (p.spread > 0) { ctx.fillStyle = POWERUPS.spread.color; ctx.fillText(`SPREAD ${Math.ceil(p.spread)}s`, w - 14, py); py -= 16; }
-  if (p.rapid > 0) { ctx.fillStyle = POWERUPS.rapid.color; ctx.fillText(`RAPID ${Math.ceil(p.rapid)}s`, w - 14, py); py -= 16; }
-  if (p.shield) { ctx.fillStyle = POWERUPS.shield.color; ctx.fillText('SHIELD', w - 14, py); }
+  if (s.wideFor > 0) { ctx.fillStyle = PICKUPS.spread.color; ctx.fillText(`SPREAD ${Math.ceil(s.wideFor)}s`, w - 14, py); py -= 16; }
+  if (s.fastFor > 0) { ctx.fillStyle = PICKUPS.rapid.color; ctx.fillText(`RAPID ${Math.ceil(s.fastFor)}s`, w - 14, py); py -= 16; }
+  if (s.guard) { ctx.fillStyle = PICKUPS.shield.color; ctx.fillText('SHIELD', w - 14, py); }
   // Best score, bottom centre.
   ctx.textAlign = 'center';
   ctx.font = '11px monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText(`BEST ${String(world.best).padStart(6, '0')}`, w / 2, FIELD.height - 22);
+  ctx.fillStyle = PALETTE.dim;
+  ctx.fillText(`BEST ${String(world.best).padStart(6, '0')}`, w / 2, ARENA.height - 22);
   ctx.restore();
 }
 
-function drawBanner(ctx, world) {
-  if (!world.banner) return;
-  const b = world.banner;
+function paintFlag(ctx, world) {
+  if (!world.flag) return;
+  const b = world.flag;
   const a = b.t < 0.2 ? b.t / 0.2 : b.t > b.dur - 0.4 ? Math.max(0, (b.dur - b.t) / 0.4) : 1;
   ctx.save();
   ctx.globalAlpha = a;
@@ -191,31 +191,31 @@ function drawBanner(ctx, world) {
   ctx.font = 'bold 44px monospace';
   ctx.shadowColor = '#39ff9d';
   ctx.shadowBlur = 24;
-  ctx.fillText(b.text, FIELD.width / 2, FIELD.height / 2 - 70);
+  ctx.fillText(b.text, ARENA.width / 2, ARENA.height / 2 - 70);
   ctx.shadowBlur = 0;
   ctx.font = '16px monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText(b.sub, FIELD.width / 2, FIELD.height / 2 - 16);
+  ctx.fillStyle = PALETTE.dim;
+  ctx.fillText(b.sub, ARENA.width / 2, ARENA.height / 2 - 16);
   ctx.restore();
 }
 
-// A full-screen overlay: dim the field, big glowing title, centred lines.
-function overlay(ctx, title, lines, accent) {
+// A full-screen veil: dim the arena, big glowing title, centred lines.
+function veil(ctx, title, lines, accent) {
   ctx.save();
   ctx.fillStyle = 'rgba(5, 6, 15, 0.72)';
-  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  ctx.fillRect(0, 0, ARENA.width, ARENA.height);
   ctx.textAlign = 'center';
   ctx.fillStyle = accent;
   ctx.font = 'bold 56px monospace';
   ctx.shadowColor = accent;
   ctx.shadowBlur = 28;
-  ctx.fillText(title, FIELD.width / 2, 120);
+  ctx.fillText(title, ARENA.width / 2, 120);
   ctx.shadowBlur = 0;
   ctx.font = '16px monospace';
-  ctx.fillStyle = COLORS.hud;
+  ctx.fillStyle = PALETTE.hud;
   let y = 210;
   for (const line of lines) {
-    ctx.fillText(line, FIELD.width / 2, y);
+    ctx.fillText(line, ARENA.width / 2, y);
     y += 26;
   }
   ctx.restore();
@@ -224,29 +224,29 @@ function overlay(ctx, title, lines, accent) {
 export function render(ctx, world, canvasW, canvasH) {
   // Paint the whole canvas first: no letterbox bands ever show the page.
   ctx.save();
-  ctx.fillStyle = COLORS.bg;
+  ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, canvasW, canvasH);
-  const scale = Math.min(canvasW / FIELD.width, canvasH / FIELD.height);
-  const ox = (canvasW - FIELD.width * scale) / 2;
-  const oy = (canvasH - FIELD.height * scale) / 2;
+  const scale = Math.min(canvasW / ARENA.width, canvasH / ARENA.height);
+  const ox = (canvasW - ARENA.width * scale) / 2;
+  const oy = (canvasH - ARENA.height * scale) / 2;
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
   if (world.shake > 0) {
     ctx.translate((Math.random() - 0.5) * world.shake, (Math.random() - 0.5) * world.shake);
   }
-  // Background: vertical gradient, faint grid, drifting stars.
-  const grad = ctx.createLinearGradient(0, 0, 0, FIELD.height);
-  grad.addColorStop(0, COLORS.bg2);
-  grad.addColorStop(1, COLORS.bg);
+  // Backdrop: vertical gradient, faint grid, drifting stars.
+  const grad = ctx.createLinearGradient(0, 0, 0, ARENA.height);
+  grad.addColorStop(0, PALETTE.bg2);
+  grad.addColorStop(1, PALETTE.bg);
   ctx.fillStyle = grad;
-  ctx.fillRect(-20, -20, FIELD.width + 40, FIELD.height + 40);
-  ctx.strokeStyle = COLORS.grid;
+  ctx.fillRect(-20, -20, ARENA.width + 40, ARENA.height + 40);
+  ctx.strokeStyle = PALETTE.grid;
   ctx.lineWidth = 1;
-  for (let x = 0; x <= FIELD.width; x += 60) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, FIELD.height); ctx.stroke();
+  for (let x = 0; x <= ARENA.width; x += 60) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA.height); ctx.stroke();
   }
-  for (let y = 0; y <= FIELD.height; y += 60) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(FIELD.width, y); ctx.stroke();
+  for (let y = 0; y <= ARENA.height; y += 60) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA.width, y); ctx.stroke();
   }
   for (const s of world.stars) {
     ctx.globalAlpha = 0.35 + s.z * 0.6;
@@ -255,9 +255,9 @@ export function render(ctx, world, canvasW, canvasH) {
   }
   ctx.globalAlpha = 1;
 
-  // Power-ups: ringed tokens with a two-letter tag.
-  for (const u of world.powerups) {
-    const def = POWERUPS[u.kind];
+  // Pickups: ringed tokens with a two-letter tag.
+  for (const u of world.pickups) {
+    const def = PICKUPS[u.kind];
     ctx.save();
     ctx.translate(u.x, u.y);
     ctx.shadowColor = def.color;
@@ -277,11 +277,11 @@ export function render(ctx, world, canvasW, canvasH) {
     ctx.restore();
   }
 
-  // Enemies.
-  for (const e of world.enemies) drawEnemy(ctx, e);
+  // Foes.
+  for (const foe of world.foes) paintFoe(ctx, foe);
 
-  // Bullets: glowing green bars going up, red orbs coming down.
-  for (const b of world.bullets) {
+  // Shots: glowing green bars going up, red orbs coming down.
+  for (const b of world.shots) {
     ctx.save();
     ctx.shadowColor = '#39ff9d';
     ctx.shadowBlur = 10;
@@ -289,7 +289,7 @@ export function render(ctx, world, canvasW, canvasH) {
     ctx.fillRect(b.x - 2, b.y - 9, 4, 16);
     ctx.restore();
   }
-  for (const b of world.ebullets) {
+  for (const b of world.foeShots) {
     ctx.save();
     ctx.shadowColor = '#ff4d6d';
     ctx.shadowBlur = 10;
@@ -300,25 +300,24 @@ export function render(ctx, world, canvasW, canvasH) {
     ctx.restore();
   }
 
-  // The player: blinking while invulnerable, ringed while shielded, and
-  // hidden on the title screen, where the overlay text sits where the
-  // ship parks.
-  const p = world.player;
-  if (world.screen !== 'over' && world.screen !== 'title' && !(p.invuln > 0 && Math.floor(world.time * 12) % 2 === 0)) {
-    if (p.shield) {
+  // The ship: blinking while safe, ringed while guarded, and hidden on
+  // the title screen, where the veil text sits where the ship parks.
+  const s = world.ship;
+  if (world.screen !== 'over' && world.screen !== 'title' && !(s.safeFor > 0 && Math.floor(world.time * 12) % 2 === 0)) {
+    if (s.guard) {
       ctx.save();
       ctx.strokeStyle = 'rgba(76,201,240,0.8)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, PLAYER.radius + 10, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, SHIP.radius + 10, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
-    drawShip(ctx, p.x, p.y, PLAYER.radius, '#39ff9d', '#39ff9d');
+    paintShip(ctx, s.x, s.y, SHIP.radius, '#39ff9d', '#39ff9d');
   }
 
-  // Particles: sparks fade, pulse rings expand.
-  for (const pt of world.particles) {
+  // Sparks: dots fade, pulse rings expand.
+  for (const pt of world.sparks) {
     ctx.save();
     if (pt.kind === 'ring') {
       const prog = 1 - pt.life / pt.maxLife;
@@ -336,11 +335,11 @@ export function render(ctx, world, canvasW, canvasH) {
     ctx.restore();
   }
 
-  drawHud(ctx, world);
-  drawBanner(ctx, world);
+  paintHud(ctx, world);
+  paintFlag(ctx, world);
 
   if (world.screen === 'title') {
-    overlay(ctx, 'VOIDPULSE', [
+    veil(ctx, 'VOIDPULSE', [
       'an original neon arena shooter',
       '',
       'WASD / ARROWS — fly      SPACE — fire',
@@ -354,7 +353,7 @@ export function render(ctx, world, canvasW, canvasH) {
       `BEST ${String(world.best).padStart(6, '0')}`,
     ], '#39ff9d');
   } else if (world.screen === 'pause') {
-    overlay(ctx, 'PAUSED', [
+    veil(ctx, 'PAUSED', [
       `SCORE ${world.score}    WAVE ${world.wave}`,
       '',
       'P or ESC — resume',
@@ -362,7 +361,7 @@ export function render(ctx, world, canvasW, canvasH) {
     ], '#4cc9f0');
   } else if (world.screen === 'over') {
     const isBest = world.score > 0 && world.score >= world.best;
-    overlay(ctx, 'GAME OVER', [
+    veil(ctx, 'GAME OVER', [
       `FINAL SCORE  ${world.score}`,
       isBest ? '★ NEW BEST SCORE ★' : `BEST  ${world.best}`,
       `WAVE REACHED  ${world.wave}     KILLS  ${world.kills}`,

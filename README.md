@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-arcade-game-20261201-2000/qaz19qpl/voidpulse-arcade-2026/rank.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
 [![reward](https://make.fun/badge/best-arcade-game-20261201-2000/qaz19qpl/voidpulse-arcade-2026/reward.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000?utm_source=github&utm_medium=readme&utm_campaign=best-arcade-game-20261201-2000)
 
-VOIDPULSE — an original neon arena shooter. Pilot the interceptor through escalating waves of void hostiles: drones, weavers, gunners and the warden. Chain kills to raise your combo multiplier, grab spread / rapid / shield / 1UP power-ups, and fire the pulse blast to clear enemy bullets and hurt everything nearby. Score at the top, ships in the corner, wave number up top, and a game over that shows your final score.
+VOIDPULSE is an original neon arena shooter. You fly the interceptor through waves of void hostiles that only get faster: sine-drifting drones, wide-sweeping weavers, aiming gunners, and the five-hit warden. Kills chain into a combo multiplier up to x8, pickups grant spread shot, rapid fire, a shield or an extra ship, and the pulse blast clears every enemy bullet around you while hurting everything nearby. Score across the top, ships in the corner, wave number up top, and a game over that shows your final score.
 
 ## Run it
 

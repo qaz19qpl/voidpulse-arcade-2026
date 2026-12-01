@@ -1,68 +1,68 @@
-// Screenshot scenes (?shot=...&seed=...): each one stages the real game —
+// Screenshot scenes (?shot=...&seed=...): each one poses the real game —
 // the world is stepped with a simple autopilot, never drawn by hand, so a
 // shot is a render of the game's own code. Scenes: title, play (mid-wave
 // action), wave (the wave-clear moment), over (the game-over screen).
-import { STEP, resetRun, step } from './world.js';
+import { STEP, newRun, step } from './world.js';
 
-// Chase the nearest hostile sideways, hold a firing line, never fire
-// unless told to.
-function autopilotInput(world, firing) {
-  const p = world.player;
-  let targetX = p.x;
+// Chase the nearest foe sideways, hold a firing line, never fire unless
+// told to.
+function autoPilot(world, firing) {
+  const s = world.ship;
+  let targetX = s.x;
   let nearest = null;
   let nearestD = Infinity;
-  for (const e of world.enemies) {
-    const d = Math.abs(e.x - p.x) + Math.abs(e.y - p.y);
-    if (d < nearestD) { nearestD = d; nearest = e; }
+  for (const foe of world.foes) {
+    const d = Math.abs(foe.x - s.x) + Math.abs(foe.y - s.y);
+    if (d < nearestD) { nearestD = d; nearest = foe; }
   }
   if (nearest) targetX = nearest.x;
-  const dx = targetX - p.x;
+  const dx = targetX - s.x;
   return {
-    left: dx < -12, right: dx > 12, up: false, down: p.y < 430,
-    fire: firing, pulse: false, pause: false, mute: false, start: false, restart: false,
+    west: dx < -12, east: dx > 12, north: false, south: s.y < 430,
+    shoot: firing, blast: false, hold: false, quiet: false, begin: false, again: false,
   };
 }
 
-function runSteps(world, seconds, autopilot) {
+function advance(world, seconds, autopilot) {
   const n = Math.floor(seconds / STEP);
   for (let i = 0; i < n; i += 1) {
-    step(world, autopilot ? autopilotInput(world, true) : { left: false, right: false, up: false, down: false, fire: false, pulse: false }, STEP);
+    step(world, autopilot ? autoPilot(world, true) : { west: false, east: false, north: false, south: false, shoot: false, blast: false }, STEP);
     if (world.screen === 'over') break;
   }
 }
 
 // Set `world` to the named scene and return the screen to draw over it.
-export function stageShot(world, shot) {
+export function poseScene(world, shot) {
   if (shot === 'title') {
     world.screen = 'title';
-    runSteps(world, 1.2, false);
+    advance(world, 1.2, false);
     return;
   }
-  resetRun(world);
+  newRun(world);
   if (shot === 'play') {
     // Mid-wave-1 action, staged early: most of the wave still on screen,
-    // bullets flying, and the ship not yet rammed into a blink.
-    runSteps(world, 4.5, true);
-    world.banner = null;
+    // shots flying, and the ship not yet rammed into a blink.
+    advance(world, 4.5, true);
+    world.flag = null;
     return;
   }
   if (shot === 'wave') {
     // Just cleared wave 1: the WAVE CLEAR banner up, next wave about to start.
-    runSteps(world, 14, true);
-    if (world.waveState !== 'breather') {
+    advance(world, 14, true);
+    if (world.phase !== 'breather') {
       // Autopilot did not finish wave 1 in time; force the clear moment.
-      world.enemies = [];
-      world.spawnQueue = [];
-      world.waveState = 'fighting';
-      step(world, autopilotInput(world, true), STEP);
+      world.foes = [];
+      world.queue = [];
+      world.phase = 'fighting';
+      step(world, autoPilot(world, true), STEP);
     }
     return;
   }
   if (shot === 'over') {
-    // Play until the ship is lost: chase the nearest enemy but never fire,
+    // Play until the ship is lost: chase the nearest foe but never fire,
     // so the rams come fast.
     for (let i = 0; i < 60 / STEP && world.screen !== 'over'; i += 1) {
-      step(world, { ...autopilotInput(world, false), fire: false, pulse: false }, STEP);
+      step(world, { ...autoPilot(world, false), shoot: false, blast: false }, STEP);
     }
     if (world.screen !== 'over') {
       world.lives = 0;
