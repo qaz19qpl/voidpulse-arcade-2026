@@ -1,6 +1,10 @@
-// VOIDPULSE · an original neon arena shooter.
+// VOIDPULSE · an original neon arena shooter, second cut.
 // Title / play / pause / game over, waves, combo scoring, pulse blasts,
 // pickups, WebAudio bleeps, local best score. No libraries, no network.
+//
+// The frame loop steps the world at a fixed 60 Hz while the screen is
+// `play`, and lets the starfield drift on every other screen. Screen
+// changes come from one keydown handler; sounds follow the world's events.
 import { BEST_KEY } from './config.js';
 import { makeControls } from './input.js';
 import { makeSynth } from './audio.js';
@@ -8,11 +12,11 @@ import { makeWorld, newRun, step, STEP } from './world.js';
 import { render } from './render.js';
 import { poseScene } from './shots.js';
 
-const cv = document.getElementById('game');
-const g = cv.getContext('2d');
-const note = document.getElementById('status');
-const query = new URLSearchParams(location.search);
-const grain = Number(query.get('seed') || '7') || 7;
+const board = document.getElementById('game');
+const brush = board.getContext('2d');
+const label = document.getElementById('status');
+const params = new URLSearchParams(location.search);
+const grain = Number(params.get('seed') || '7') || 7;
 
 const pad = makeControls();
 pad.attach(window);
@@ -27,23 +31,23 @@ function storeBest() {
 }
 
 function say(text) {
-  if (note) note.textContent = text;
+  if (label) label.textContent = text;
 }
 
-// Sounds follow the world's events; the game-over event also stores the
-// best score.
 function ringEvents() {
   for (const e of game.events) {
-    if (e === 'fire') synth.pew();
-    else if (e === 'nick') synth.nick();
-    else if (e === 'down') synth.boom();
-    else if (e === 'hurt') synth.crash();
-    else if (e === 'guardPop') synth.nick();
-    else if (e === 'grab') synth.chime();
-    else if (e === 'blast') synth.whoosh();
-    else if (e === 'clear') synth.fanfare();
-    else if (e === 'done') { synth.dirge(); storeBest(); }
-    else if (e === 'foeFire') { /* quiet: too frequent */ }
+    switch (e) {
+      case 'fire': synth.pew(); break;
+      case 'nick': synth.nick(); break;
+      case 'down': synth.boom(); break;
+      case 'hurt': synth.crash(); break;
+      case 'guardPop': synth.nick(); break;
+      case 'grab': synth.chime(); break;
+      case 'blast': synth.whoosh(); break;
+      case 'clear': synth.fanfare(); break;
+      case 'done': synth.dirge(); storeBest(); break;
+      default: break; // foeFire is quiet: too frequent.
+    }
   }
 }
 
@@ -52,11 +56,11 @@ let acc = 0;
 
 function fit() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = Math.floor(innerWidth * dpr);
-  cv.height = Math.floor(innerHeight * dpr);
-  cv.style.width = `${innerWidth}px`;
-  cv.style.height = `${innerHeight}px`;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  board.width = Math.floor(innerWidth * dpr);
+  board.height = Math.floor(innerHeight * dpr);
+  board.style.width = `${innerWidth}px`;
+  board.style.height = `${innerHeight}px`;
+  brush.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 function frame(now) {
@@ -75,7 +79,7 @@ function frame(now) {
     step(game, pad, dt);
     pad.endStep();
   }
-  render(g, game, innerWidth, innerHeight);
+  render(brush, game, innerWidth, innerHeight);
   requestAnimationFrame(frame);
 }
 
@@ -86,36 +90,53 @@ function onKey(e) {
   if (e.repeat) return;
   synth.enable();
   if (pad.justPressed('KeyM')) {
-    const off = synth.flipMute();
-    say(off ? 'Sound off' : 'Sound on');
+    say(synth.flipMute() ? 'Sound off' : 'Sound on');
+    return;
   }
-  if (game.screen === 'title' && pad.begin) {
-    synth.launch();
-    newRun(game);
-    say('Wave 1. Good hunting.');
-  } else if (game.screen === 'play' && pad.hold) {
-    game.screen = 'pause';
-    say('Paused');
-  } else if (game.screen === 'pause' && pad.hold) {
-    game.screen = 'play';
-    say('Resumed');
-  } else if (game.screen === 'over' && pad.again) {
-    synth.launch();
-    newRun(game);
-    say('Wave 1. Good hunting.');
+  switch (game.screen) {
+    case 'title':
+      if (pad.starting) {
+        synth.launch();
+        newRun(game);
+        say('Wave 1. Good hunting.');
+      }
+      break;
+    case 'play':
+      if (pad.pausing) {
+        game.screen = 'pause';
+        say('Paused');
+      }
+      break;
+    case 'pause':
+      if (pad.pausing) {
+        game.screen = 'play';
+        say('Resumed');
+      }
+      break;
+    case 'over':
+      if (pad.retrying) {
+        synth.launch();
+        newRun(game);
+        say('Wave 1. Good hunting.');
+      }
+      break;
+    default:
+      break;
   }
 }
 
 window.addEventListener('keydown', onKey);
 window.addEventListener('resize', fit);
-cv.addEventListener('mousedown', () => {
+board.addEventListener('mousedown', () => {
   synth.enable();
-  if (game.screen === 'title') { synth.launch(); newRun(game); }
-  else if (game.screen === 'over') { synth.launch(); newRun(game); }
+  if (game.screen === 'title' || game.screen === 'over') {
+    synth.launch();
+    newRun(game);
+  }
 });
 
 fit();
-const shot = query.get('shot');
+const shot = params.get('shot');
 if (shot) poseScene(game, shot);
 if (game.screen === 'title') say('VOIDPULSE. Press Enter to launch.');
 window.__shotReady = true;

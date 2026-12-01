@@ -4,29 +4,26 @@
 // action), wave (the wave-clear moment), over (the game-over screen).
 import { STEP, newRun, step } from './world.js';
 
-// Chase the nearest foe sideways, hold a firing line, never fire unless
-// told to.
+// Slide under the lowest foe — the one about to reach the ship — and hold
+// a firing line. Fires only when told to.
 function autoPilot(world, firing) {
   const s = world.ship;
-  let targetX = s.x;
-  let nearest = null;
-  let nearestD = Infinity;
+  let lowest = null;
   for (const foe of world.foes) {
-    const d = Math.abs(foe.x - s.x) + Math.abs(foe.y - s.y);
-    if (d < nearestD) { nearestD = d; nearest = foe; }
+    if (!lowest || foe.y > lowest.y) lowest = foe;
   }
-  if (nearest) targetX = nearest.x;
-  const dx = targetX - s.x;
+  const dx = lowest ? lowest.x - s.x : 0;
   return {
-    west: dx < -12, east: dx > 12, north: false, south: s.y < 430,
-    shoot: firing, blast: false, hold: false, quiet: false, begin: false, again: false,
+    goLeft: dx < -12, goRight: dx > 12, goUp: false, goDown: s.y < 430,
+    firing, blasting: false, pausing: false, muting: false, starting: false, retrying: false,
   };
 }
 
 function advance(world, seconds, autopilot) {
   const n = Math.floor(seconds / STEP);
   for (let i = 0; i < n; i += 1) {
-    step(world, autopilot ? autoPilot(world, true) : { west: false, east: false, north: false, south: false, shoot: false, blast: false }, STEP);
+    const pad = autopilot ? autoPilot(world, true) : { goLeft: false, goRight: false, goUp: false, goDown: false, firing: false, blasting: false };
+    step(world, pad, STEP);
     if (world.screen === 'over') break;
   }
 }
@@ -43,11 +40,11 @@ export function poseScene(world, shot) {
     // Mid-wave-1 action, staged early: most of the wave still on screen,
     // shots flying, and the ship not yet rammed into a blink.
     advance(world, 4.5, true);
-    world.flag = null;
+    world.notice = null;
     return;
   }
   if (shot === 'wave') {
-    // Just cleared wave 1: the WAVE CLEAR banner up, next wave about to start.
+    // Just cleared wave 1: the WAVE CLEAR notice up, next wave about to start.
     advance(world, 14, true);
     if (world.phase !== 'breather') {
       // Autopilot did not finish wave 1 in time; force the clear moment.
@@ -59,10 +56,13 @@ export function poseScene(world, shot) {
     return;
   }
   if (shot === 'over') {
-    // Play until the ship is lost: chase the nearest foe but never fire,
+    // Play until the ship is lost: chase the lowest foe but never fire,
     // so the rams come fast.
     for (let i = 0; i < 60 / STEP && world.screen !== 'over'; i += 1) {
-      step(world, { ...autoPilot(world, false), shoot: false, blast: false }, STEP);
+      const pad = autoPilot(world, false);
+      pad.firing = false;
+      pad.blasting = false;
+      step(world, pad, STEP);
     }
     if (world.screen !== 'over') {
       world.lives = 0;
